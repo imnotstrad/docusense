@@ -1,0 +1,7 @@
+{
+  "name": "docusense",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DocuSense: AI legal document analyser",
+  "engines": { "node": ">=18" }
+}
