@@ -1,13 +1,12 @@
-// Vercel serverless function: keeps your Anthropic API key on the server.
+// Vercel serverless function: keeps your Google Gemini API key on the server.
 // POST /api/ai  { prompt: string, images?: string[] (base64 JPEG) }  ->  { text: string }
 
-const MODEL = process.env.MODEL || "claude-sonnet-5-5";
+const MODEL = process.env.MODEL || "gemini-2.5-flash";
 const MAX_PROMPT_CHARS = 200000;
 const MAX_IMAGES = 12;
 const LIMIT = Number(process.env.RATE_LIMIT_PER_HOUR || 30); // requests per IP per hour
 
 // Best-effort in-memory limiter (resets when the serverless instance restarts).
-// For stronger protection use Vercel Firewall rate limiting or Upstash Redis.
 const hits = new Map();
 function limited(ip) {
   const now = Date.now();
@@ -22,8 +21,8 @@ module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return res.status(500).json({ error: "Server is missing ANTHROPIC_API_KEY." });
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return res.status(500).json({ error: "Server is missing GEMINI_API_KEY." });
 
   const ip = (req.headers["x-forwarded-for"] || "unknown").split(",")[0].trim();
   if (limited(ip)) return res.status(429).json({ error: "Too many requests. Wait a while and try again." });
@@ -34,33 +33,47 @@ module.exports = async (req, res) => {
   if (!prompt || prompt.length > MAX_PROMPT_CHARS)
     return res.status(400).json({ error: "Document is empty or too long." });
 
-  const content = [];
+  // Build content parts for Gemini's API format
+  const parts = [];
+  
+  // Add images first if they exist
   images.forEach((data) => {
-    if (typeof data === "string")
-      content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } });
+    if (typeof data === "string") {
+      parts.push({
+        inlineData: {
+          mimeType: "image/jpeg",
+          data: data
+        }
+      });
+    }
   });
-  content.push({ type: "text", text: prompt });
+
+  // Add the main prompt text
+  parts.push({ text: prompt });
 
   try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
+    const url = https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${key};
+    const r = await fetch(url, {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-api-key": key,
-        "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: MODEL,
-        max_tokens: 8000,
-        messages: [{ role: "user", content }],
+        contents: [{ parts }],
+        generationConfig: {
+          maxOutputTokens: 8000,
+        }
       }),
     });
+    
     const data = await r.json();
     if (!r.ok) {
-      console.error("Anthropic error", r.status, data);
+      console.error("Gemini error", r.status, data);
       return res.status(502).json({ error: "The AI service returned an error. Try again." });
     }
-    const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
+    
+    // Extract the generated text from Gemini's response structure
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
     return res.status(200).json({ text });
   } catch (e) {
     console.error(e);
