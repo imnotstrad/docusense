@@ -1,0 +1,34 @@
+TERMS OF SERVICE
+
+Last updated: 2 April 2026
+
+These Terms of Service ("Terms") govern your use of the Kite Notes application and website operated by Kite Labs Private Limited, Bengaluru ("we", "us").
+
+1. ACCEPTANCE
+By creating an account or using the service, you agree to these Terms. If you do not agree, you must not use the service. We may change these Terms at any time by posting a revised version on our website, and continued use after that constitutes acceptance.
+
+2. SUBSCRIPTION AND PAYMENT
+The service is offered on a subscription basis at INR 499 per month. Subscriptions renew automatically for successive monthly periods unless you cancel at least 30 days before the renewal date. Fees are non-refundable. We may increase fees at any time by giving 7 days notice.
+
+3. CANCELLATION
+You may cancel at any time, but no refund will be given for any unused part of your subscription. We may suspend or terminate your account at any time for any reason, including if we believe your use is not in our interest, without notice and without refund.
+
+4. YOUR CONTENT
+You retain ownership of content you upload. By uploading content, you grant us a perpetual, worldwide, royalty-free licence to use, reproduce, modify and sublicense your content for any purpose, including improving our services and marketing. You are responsible for ensuring you have the rights to upload the content.
+
+5. PERSONAL DATA
+We collect and process personal data as described in our Privacy Policy. You consent to the transfer of your personal data to our servers and service providers located outside India.
+
+6. LIMITATION OF LIABILITY
+To the maximum extent permitted by law, we are not liable for any loss, damage or claim arising from your use of the service. Our total liability to you shall not exceed INR 100. You agree to indemnify us against all claims arising from your use of the service.
+
+7. DISCLAIMERS
+The service is provided "as is" without any warranty. We do not warrant that the service will be uninterrupted, secure or error-free.
+
+8. DISPUTE RESOLUTION
+Any dispute shall be referred to arbitration by a sole arbitrator appointed by us. The seat of arbitration shall be Bengaluru and the language shall be English. The arbitrator's decision shall be final. You waive any right to participate in a class action.
+
+9. GOVERNING LAW
+These Terms are governed by the laws of India. Subject to clause 8, the courts at Bengaluru shall have exclusive jurisdiction.
+
+Contact: support@kitelabs.example

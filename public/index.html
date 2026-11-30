@@ -100,7 +100,7 @@ mark{color:inherit;border-radius:3px;padding:0 1px}mark.m-high{background:rgba(2
 <div><label for="who">Your side</label><select id="who"><option value="the signing individual or smaller party">Individual / smaller party</option><option value="the company or larger party">Company / larger party</option><option value="a neutral reviewer">Neutral reviewer</option></select></div>
 <div><label for="lang">Explain in</label><select id="lang"><option>English</option><option>Hindi</option><option>Kannada</option><option>Tamil</option><option>Telugu</option><option>Malayalam</option><option>Marathi</option><option>Bengali</option></select></div>
 <div><label for="state">State (local rules)</label><select id="state"><option>Not specified</option><option>Karnataka</option><option>Maharashtra</option><option>Delhi</option><option>Tamil Nadu</option><option>Telangana</option><option>Kerala</option><option>Gujarat</option><option>West Bengal</option><option>Other</option></select></div>
-<div><label for="theme">Background</label><select id="theme"><option value="gold">Dark gold</option><option value="midnight">Midnight blue</option><option value="black">Pure black</option><option value="light">Light</option></select></div>
+<div><label for="theme">Background</label><select id="theme"><option value="gold">Dark gold</option><option value="midnight">Midnight blue</option><option value="black">Pure black</option><option value="light">Light</option></select><button class="sm" id="keyBtn" type="button" style="margin-top:6px;display:none">Gemini API key</button></div>
 <div class="tabs" role="tablist"><button class="tab" role="tab" id="t1" aria-selected="true">Analyse</button><button class="tab" role="tab" id="t2" aria-selected="false">Compare versions</button><button class="tab" role="tab" id="t3" aria-selected="false">History &amp; privacy</button><button class="tab" id="tg" type="button">Guided mode</button></div>
 </div>
 
@@ -137,7 +137,7 @@ mark{color:inherit;border-radius:3px;padding:0 1px}mark.m-high{background:rgba(2
 </div>
 
 <div id="v3" hidden><section class="panel"><h2 style="margin-top:0">Saved analyses</h2><p class="refs">Saved only in this browser on this device. Compare the risk scores below.</p><div id="hlist"></div></section>
-<section class="panel" style="margin-top:20px"><h2 style="margin-top:0">Privacy controls</h2><label style="display:flex;gap:8px;font-weight:400"><input type="checkbox" id="psave"> Save my analyses on this device</label><label for="pdays" style="margin-top:10px">Delete saved analyses automatically after</label><select id="pdays"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select><div class="row"><button id="pclear" type="button">Delete all saved data now</button></div><p class="note">Documents are sent to Claude (Anthropic API) through this site's server for analysis. This app does not store your documents on its server. Do not analyse documents you are not allowed to share.</p></section></div>
+<section class="panel" style="margin-top:20px"><h2 style="margin-top:0">Privacy controls</h2><label style="display:flex;gap:8px;font-weight:400"><input type="checkbox" id="psave"> Save my analyses on this device</label><label for="pdays" style="margin-top:10px">Delete saved analyses automatically after</label><select id="pdays"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select><div class="row"><button id="pclear" type="button">Delete all saved data now</button></div><p class="note">Documents are sent to Google Gemini for analysis, either through this site's server or, in local-file mode, directly from this browser using a key kept on this device. This app does not store your documents on its server. Do not analyse documents you are not allowed to share.</p></section></div>
 <div id="v2" hidden>
 <div class="grid2">
 <section class="panel"><label for="orig">Original agreement</label><textarea id="orig" placeholder="Paste or upload the original version."></textarea>
@@ -194,8 +194,37 @@ function diffBlocks(a,b){
 }
 async function toB64(file){return new Promise(function(res,rej){var img=new Image(),u=URL.createObjectURL(file);img.onload=function(){var m=1800,s=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",0.85).split(",")[1])};img.onerror=function(){rej(new Error("Could not read that image."))};img.src=u})}
 function parseJson(t){t=String(t).replace(/```json|```/g,"").trim();var a=t.indexOf("{"),b=t.lastIndexOf("}");if(a<0||b<0)throw new Error("The AI reply was not in the expected format. Try again.");return JSON.parse(t.slice(a,b+1))}
+/* Local-file mode: index.html opened straight from disk, or hosted on a static
+   site with no /api/ai function. Calls Gemini directly with a key kept in this
+   browser only. Use server.py or Vercel for anything public. */
+var LKEY="docusense-key",LMODEL="docusense-model";
+function getKey(){try{return localStorage.getItem(LKEY)||""}catch(e){return""}}
+function setKey(k){try{k?localStorage.setItem(LKEY,k):localStorage.removeItem(LKEY)}catch(e){}}
+function modelName(){try{return localStorage.getItem(LMODEL)||"gemini-2.5-flash"}catch(e){return"gemini-2.5-flash"}}
+function askKey(){
+  var cur=getKey()?"(a key is saved; leave blank and press OK to remove it)":"";
+  var k=window.prompt("Google Gemini API key for local mode "+cur+"\nGet one free at aistudio.google.com/apikey.\nIt is stored only in this browser.", "");
+  if(k===null)return;
+  setKey(k.trim());
+  var b=$("keyBtn");if(b)b.textContent=k.trim()?"Gemini key ✓":"Gemini API key";
+}
+async function geminiDirect(prompt,imgs){
+  var kb=$("keyBtn");if(kb){kb.style.display="";kb.textContent=getKey()?"Gemini key ✓":"Gemini API key"}
+  var key=getKey();
+  if(!key){askKey();key=getKey()}
+  if(!key)throw new Error("No Gemini API key set. Click “Gemini API key” to add one.");
+  var url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(modelName())+":generateContent?key="+encodeURIComponent(key);
+  var parts=[{text:prompt}];(imgs||[]).forEach(function(b){parts.push({inlineData:{mimeType:"image/jpeg",data:b}})});
+  var r;try{r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:parts}],generationConfig:{temperature:0.2,maxOutputTokens:8192}})})}catch(e){throw new Error("Network error. Check your connection and try again.")}
+  var d={};try{d=await r.json()}catch(e){}
+  if(!r.ok){var m=(d.error&&d.error.message)||("Gemini returned HTTP "+r.status),er=new Error(m);if(r.status===429)er.code="rate_limited";if(r.status===400&&/api key/i.test(m)){setKey("");er.message="That API key was rejected. Click “Gemini API key” to enter another one."}throw er}
+  var c=(d.candidates||[])[0]||{},ps=(c.content&&c.content.parts)||[];
+  return {text:ps.map(function(p){return p.text||""}).join("").trim()||"No response text generated."};
+}
 async function callAI(prompt,o){o=o||{};var imgs=[];if(o.images){for(var i=0;i<o.images.length;i++)imgs.push(await toB64(o.images[i]))}
+  if(location.protocol==="file:")return geminiDirect(prompt,imgs);
   var r;try{r=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:prompt,images:imgs})})}catch(e){throw new Error("Network error. Check your connection and try again.")}
+  if(r.status===404||r.status===405||r.status===501)return geminiDirect(prompt,imgs);
   var d={};try{d=await r.json()}catch(e){}
   if(!r.ok){var er=new Error(d.error||"Something went wrong. Try again.");if(r.status===429)er.code="rate_limited";throw er}
   return d}
@@ -243,7 +272,7 @@ function link(x){var s=document.createElement("span");s.appendChild(document.cre
 function refsEl(label,arr){var p=el("p","refs");p.appendChild(el("strong",null,label));arr.forEach(function(x,i){if(i)p.appendChild(document.createTextNode("; "));p.appendChild(link(x))});return p}
 
 /* tabs */
-function tab(n){$("v1").hidden=n!==1;$("v2").hidden=n!==2;$("v3").hidden=n!==3;$("t1").setAttribute("aria-selected",n===1);$("t2").setAttribute("aria-selected",n===2);$("t3").setAttribute("aria-selected",n===3);if(n===3&&window.drawHist)drawHist()}
+function tab(n){$("v1").hidden=n!==1;$("v2").hidden=n!==2;$("v3").hidden=n!==3;$("t1").setAttribute("aria-selected",n===1);$("t2").setAttribute("aria-selected",n===2);$("t3").setAttribute("aria-selected",n===3);if(n===3)drawHist()}
 $("t1").onclick=function(){tab(1)};$("t2").onclick=function(){tab(2)};
 function setTheme(t){document.documentElement.setAttribute("data-theme",t);$("theme").value=t;try{localStorage.setItem("clause-theme",t)}catch(e){}}
 var savedTheme="gold";try{savedTheme=localStorage.getItem("clause-theme")||"gold"}catch(e){}
@@ -457,6 +486,11 @@ $("cmp").onclick=async function(){
   }catch(e){c.replaceChildren(el("p","err",e.message))}
   finally{$("cmp").disabled=false}
 };
+
+/* key button: only needed when running as a local file or a static host */
+(function(){var b=$("keyBtn");if(!b)return;b.onclick=askKey;
+  if(location.protocol==="file:"){b.style.display="";b.textContent=getKey()?"Gemini key ✓":"Gemini API key"}
+})();
 
 (function(){var p=document.querySelector("header p");p.textContent+=" Grounded in "+Object.keys(KB).length+" legal references and "+Object.keys(CHK).length+" review checklists. Knowledge base status: draft, not yet reviewed by a lawyer."})();
 })();
