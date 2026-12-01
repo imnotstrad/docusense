@@ -1,0 +1,30 @@
+MUTUAL NON-DISCLOSURE AGREEMENT
+
+This Non-Disclosure Agreement is entered into on 20 January 2026 between Vertex Analytics Private Limited, having its registered office at Whitefield, Bengaluru (the "Company") and Karthik Iyer, an independent software consultant residing at HSR Layout, Bengaluru (the "Consultant").
+
+1. PURPOSE
+The parties wish to explore a potential engagement for data engineering services (the "Purpose") and may disclose confidential information to each other for that Purpose.
+
+2. CONFIDENTIAL INFORMATION
+"Confidential Information" means all information disclosed by the Company to the Consultant, whether written, oral, electronic or visual, including source code, algorithms, client lists, pricing, product plans and any information that a reasonable person would consider confidential. Confidential Information also includes any information that is already in the public domain, any information the Consultant already knew before disclosure, and any information the Consultant independently develops.
+
+3. OBLIGATIONS OF THE CONSULTANT
+The Consultant shall keep all Confidential Information strictly confidential in perpetuity. The Consultant shall not disclose it to any person without the prior written consent of the Company. The Consultant shall use it only for the Purpose and shall not use it for the benefit of any other client.
+
+4. NO EXCEPTIONS
+The Consultant shall not disclose Confidential Information even where required by law, regulation or court order, and shall not be entitled to retain any copy.
+
+5. RETURN OF MATERIALS
+On request, the Consultant shall return or destroy all Confidential Information and confirm compliance in writing within 24 hours.
+
+6. REMEDIES
+Any breach of this Agreement shall entitle the Company to a fixed penalty of INR 10,00,000 per breach, in addition to any other remedy, and to an injunction without proof of loss.
+
+7. TERM
+The obligations in this Agreement are perpetual and shall survive termination of the engagement.
+
+8. GOVERNING LAW
+This Agreement is governed by the laws of India. The courts at Bengaluru shall have exclusive jurisdiction.
+
+Signed: ____________________ (For Vertex Analytics)
+Signed: ____________________ (Karthik Iyer)

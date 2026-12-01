@@ -1,7 +1,7 @@
-/ Vercel serverless function: keeps your Google Gemini API key on the server.
-// POST /api/ai { prompt: string, images?: string[] (base64 JPEG) } -> { text: string }
+// Vercel serverless function: keeps your Google Gemini API key on the server.
+// POST /api/ai { prompt: string, images?: string[] (base64 JPEG/PNG) } -> { text: string }
 
-const MODEL = process.env.MODEL || "gemini-1.5-flash";
+const MODEL = process.env.MODEL || "gemini-2.5-flash";
 const MAX_PROMPT_CHARS = 200000;
 const MAX_IMAGES = 12;
 const LIMIT = Number(process.env.RATE_LIMIT_PER_HOUR || 30); // requests per IP per hour
@@ -20,96 +20,122 @@ function limited(ip) {
   return false;
 }
 
+function send(res, status, body) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.end(JSON.stringify(body));
+}
+
 module.exports = async (req, res) => {
-  // 1. Enable CORS so your frontend can communicate with this backend API
+  // CORS, so the frontend can call this from anywhere.
   res.setHeader("Access-Control-Allow-Credentials", true);
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,PATCH,DELETE,POST,PUT");
-  res.setHeader("Access-Control-Allow-Headers", "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version");
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version"
+  );
 
-  // Handle preflight OPTIONS request
   if (req.method === "OPTIONS") {
-    res.status(200).end();
+    res.statusCode = 200;
+    res.end();
     return;
   }
 
-  // 2. Only allow POST requests
   if (req.method !== "POST") {
-    return res.status(405).json({ error: "Method not allowed. Use POST." });
+    return send(res, 405, { error: "Method not allowed. Use POST." });
   }
 
-  // 3. Simple Rate Limiting Check
-  const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "anonymous";
+  const ip =
+    (req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
+    (req.socket && req.socket.remoteAddress) ||
+    "anonymous";
   if (limited(ip)) {
-    return res.status(429).json({ error: "Rate limit exceeded. Please try again later." });
+    return send(res, 429, { error: "Rate limit exceeded. Please try again later." });
   }
 
   try {
-    const { prompt, images } = req.body;
+    const body = req.body || {};
+    const prompt = body.prompt;
+    const images = body.images;
 
-    // Validate prompt presence
     if (!prompt) {
-      return res.status(400).json({ error: "Missing 'prompt' in request body." });
+      return send(res, 400, { error: "Missing 'prompt' in request body." });
     }
-
-    // Enforce prompt length boundaries
+    if (typeof prompt !== "string") {
+      return send(res, 400, { error: "'prompt' must be a string." });
+    }
     if (prompt.length > MAX_PROMPT_CHARS) {
-      return res.status(400).json({ error: Prompt exceeds maximum character limit of ${MAX_PROMPT_CHARS}. });
+      return send(res, 400, {
+        error: `Prompt exceeds maximum character limit of ${MAX_PROMPT_CHARS}.`,
+      });
+    }
+    if (images && (!Array.isArray(images) || images.length > MAX_IMAGES)) {
+      return send(res, 400, {
+        error: `Too many images. Max allowed is ${MAX_IMAGES}.`,
+      });
     }
 
-    // 4. Resolve the Gemini API Key from Vercel Environment Variables
     const key = process.env.GEMINI_API_KEY;
     if (!key) {
-      console.error("Environment variable 'GEMINI_API_KEY' is missing on Vercel.");
-      return res.status(500).json({ error: "API configuration error. Missing API key on server." });
+      console.error("Environment variable 'GEMINI_API_KEY' is missing.");
+      return send(res, 500, {
+        error: "API configuration error. Missing GEMINI_API_KEY on the server.",
+      });
     }
 
-    // 5. Construct the final URL with the valid key and MODEL
-    const url = https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${key};
+    const url =
+      "https://generativelanguage.googleapis.com/v1beta/models/" +
+      encodeURIComponent(MODEL) +
+      ":generateContent?key=" +
+      encodeURIComponent(key);
 
-    // 6. Build the payload contents for Gemini (handles text + optional images)
     const parts = [{ text: prompt }];
-
-    if (images && Array.isArray(images)) {
-      if (images.length > MAX_IMAGES) {
-        return res.status(400).json({ error: Too many images. Max allowed is ${MAX_IMAGES}. });
-      }
-      for (const imgBase64 of images) {
-        // Assume base64 string format: "data:image/jpeg;base64,..." or pure base64 bytes
-        const cleanBase64 = imgBase64.includes("base64,") ? imgBase64.split("base64,") <inline-citation-chip>1</inline-citation-chip> : imgBase64;
-        parts.push({
-          inlineData: {
-            mimeType: "image/jpeg",
-            data: cleanBase64
-          }
-        });
-      }
+    for (const img of images || []) {
+      if (typeof img !== "string" || !img) continue;
+      const comma = img.indexOf("base64,");
+      const data = comma > -1 ? img.slice(comma + 7) : img;
+      const mimeType = comma > -1 ? img.slice(5, comma) || "image/jpeg" : "image/jpeg";
+      parts.push({ inlineData: { mimeType, data } });
     }
 
-    // 7. Make the request to Gemini API
     const response = await fetch(url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        contents: [{ parts }]
-      })
+        contents: [{ parts }],
+        generationConfig: { temperature: 0.2, maxOutputTokens: 8192 },
+      }),
     });
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      console.error("Gemini API Error details:", data);
-      return res.status(response.status).json({ error: data.error?.message || "Error from Gemini API." });
+    let data = {};
+    try {
+      data = await response.json();
+    } catch (e) {
+      data = {};
     }
 
-    // 8. Extract the markdown text result from Gemini's response structure
-    const outputText = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response text generated.";
-    return res.status(200).json({ text: outputText });
+    if (!response.ok) {
+      console.error("Gemini API error:", data);
+      return send(res, response.status, {
+        error: (data.error && data.error.message) || "Error from the Gemini API.",
+      });
+    }
 
+    const candidate = (data.candidates || [])[0] || {};
+    const outParts = (candidate.content && candidate.content.parts) || [];
+    const text =
+      outParts
+        .map((p) => p.text || "")
+        .join("")
+        .trim() || "No response text generated.";
+
+    return send(res, 200, { text });
   } catch (err) {
-    console.error("Internal Server Crash:", err);
-    return res.status(500).json({ error: "Internal Server Error", details: err.message });
+    console.error("Internal server error:", err);
+    return send(res, 500, {
+      error: "Internal Server Error",
+      details: err && err.message,
+    });
   }
 };
