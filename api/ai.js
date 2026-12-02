@@ -2,6 +2,7 @@
 // POST /api/ai { prompt: string, images?: string[] (base64 JPEG/PNG) } -> { text: string }
 
 const MODEL = process.env.MODEL || "gemini-3.5-flash-lite";
+const MODEL = process.env.MODEL || "gemini-3.8-flash";
 const MAX_PROMPT_CHARS = 200000;
 const MAX_IMAGES = 12;
 const LIMIT = Number(process.env.RATE_LIMIT_PER_HOUR || 30); // requests per IP per hour
